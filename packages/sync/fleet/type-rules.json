@@ -1,0 +1,28 @@
+{
+  "$comment": "Tier-3 join for visiting and privately-based aircraft not in the club fleet. Each `pattern` is a regular expression tested against the normalised free-text type (lowercase alphanumerics only, e.g. 'AS - K13' -> 'ask13'). First match wins, so specific patterns (two-seat variants) come before general ones.",
+  "rules": [
+    {
+      "pattern": "pawnee|supercub|citabria|dr400|robin|eurofox|husky|chipmunk",
+      "class": "tug",
+      "seats": 1
+    },
+
+    {
+      "pattern": "grob109|g109|sf25|falke|rf5|dimona|sf28|tandemfalke|stemme",
+      "class": "motorglider",
+      "seats": 2
+    },
+
+    {
+      "pattern": "duodiscus|arcus|janus|nimbus4d|dg500|dg505|dg1000|twin|g103|grob103|ask13|^k13|ask21|^k21|^ka7|^k7|puchacz|blanik|l23|t21|t49|capstan|ask23b",
+      "class": "glider",
+      "seats": 2
+    },
+
+    {
+      "pattern": "dg400|dg800|dg808|dg1|dg2|dg3|dg6|^asw|^as[gh]|^k6|^ka6|^k8|^ka8|lak1|^ls\\d|discus|ventus|cirrus|olympia|swallow|astir|libelle|pegase|jantar|junior|pirat|skylark|vega|hornet|pik20|nimbus|antares|diana|mosquito|kestrel|dart|zugvogel|std",
+      "class": "glider",
+      "seats": 1
+    }
+  ]
+}

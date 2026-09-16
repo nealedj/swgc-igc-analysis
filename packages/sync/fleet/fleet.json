@@ -1,0 +1,303 @@
+{
+  "$comment": "Curated fleet table: the source of truth for aircraft class and seat count. gliding.app's own `configuration` and `pilots` fields are unreliable and are kept only as a cross-check (pnpm fleet:audit). Seats and classes were filled in from manufacturer type data on 2026-09-13 and should be confirmed by the club. `aliases` are other registrations the API or flight records use for the same airframe. `club` marks club-owned aircraft.",
+  "aircraft": [
+    {
+      "registration": "G-BAUC",
+      "type": "Piper PA-25 Pawnee",
+      "class": "tug",
+      "seats": 1,
+      "club": true
+    },
+    {
+      "registration": "G-DEDU",
+      "type": "Schleicher ASK 13",
+      "class": "glider",
+      "seats": 2,
+      "club": true
+    },
+    {
+      "registration": "G-DDRJ",
+      "type": "Schleicher ASK 13",
+      "class": "glider",
+      "seats": 2,
+      "club": true
+    },
+    {
+      "registration": "G-CLPX",
+      "type": "Grob G103C Twin III Acro",
+      "class": "glider",
+      "seats": 2,
+      "club": true
+    },
+    {
+      "registration": "G-DDKX",
+      "type": "Grob G102 Astir CS",
+      "class": "glider",
+      "seats": 1,
+      "club": true
+    },
+    {
+      "registration": "G-CFXW",
+      "type": "Schleicher Ka 8",
+      "class": "glider",
+      "seats": 1,
+      "club": true
+    },
+
+    {
+      "registration": "G-IPSI",
+      "type": "Grob G109B",
+      "class": "motorglider",
+      "seats": 2,
+      "club": false
+    },
+    {
+      "registration": "G-CGXW",
+      "type": "Grob G109B",
+      "class": "motorglider",
+      "seats": 2,
+      "club": false
+    },
+    {
+      "registration": "G-BJXK",
+      "type": "Fournier RF-5",
+      "class": "motorglider",
+      "seats": 2,
+      "club": false
+    },
+
+    { "registration": "G-CHNA", "type": "DG-500", "class": "glider", "seats": 2, "club": false },
+    {
+      "registration": "G-CLRT",
+      "type": "Schleicher ASK 21",
+      "class": "glider",
+      "seats": 2,
+      "club": false,
+      "aliases": ["C-CLRT", "G-GLRT", "LRT"],
+      "notes": "gliding.app holds four fleet entries for this airframe under mistyped registrations."
+    },
+    {
+      "registration": "G-CLSR",
+      "type": "Grob G103 Twin Astir",
+      "class": "glider",
+      "seats": 2,
+      "club": false
+    },
+    {
+      "registration": "G-CDUE",
+      "type": "Schleicher K 13",
+      "class": "glider",
+      "seats": 2,
+      "club": false
+    },
+    {
+      "registration": "G-CJMX",
+      "type": "Schleicher K 13",
+      "class": "glider",
+      "seats": 2,
+      "club": false
+    },
+    {
+      "registration": "BNR",
+      "type": "Slingsby T49 Capstan",
+      "class": "glider",
+      "seats": 2,
+      "club": false,
+      "notes": "Recorded by trigraph only."
+    },
+
+    {
+      "registration": "G-CKHN",
+      "type": "SZD-51 Junior",
+      "class": "glider",
+      "seats": 1,
+      "club": false,
+      "notes": "API records 2 seats; the Junior is a single-seater."
+    },
+    {
+      "registration": "G-CLUG",
+      "type": "Schleicher Ka 8",
+      "class": "glider",
+      "seats": 1,
+      "club": false,
+      "notes": "API records 2 seats; the K8 is a single-seater."
+    },
+    {
+      "registration": "G-BXUI",
+      "type": "DG-800B",
+      "class": "glider",
+      "seats": 1,
+      "club": false,
+      "notes": "Self-launching; flies the glider circuit."
+    },
+    {
+      "registration": "G-CDDB",
+      "type": "Standard Cirrus",
+      "class": "glider",
+      "seats": 1,
+      "club": false
+    },
+    {
+      "registration": "G-CEWP",
+      "type": "Grob G102 Astir CS",
+      "class": "glider",
+      "seats": 1,
+      "club": false
+    },
+    {
+      "registration": "G-CFFC",
+      "type": "Centrair Pegase 101A",
+      "class": "glider",
+      "seats": 1,
+      "club": false
+    },
+    {
+      "registration": "G-CHBS",
+      "type": "SZD-41A Jantar Standard",
+      "class": "glider",
+      "seats": 1,
+      "club": false
+    },
+    {
+      "registration": "G-CHVZ",
+      "type": "Standard Cirrus",
+      "class": "glider",
+      "seats": 1,
+      "club": false
+    },
+    {
+      "registration": "G-CJFC",
+      "type": "Schempp-Hirth Discus CS",
+      "class": "glider",
+      "seats": 1,
+      "club": false
+    },
+    {
+      "registration": "G-CJGF",
+      "type": "Schempp-Hirth Ventus C",
+      "class": "glider",
+      "seats": 1,
+      "club": false
+    },
+    {
+      "registration": "G-CJHS",
+      "type": "Schleicher ASW 19",
+      "class": "glider",
+      "seats": 1,
+      "club": false
+    },
+    {
+      "registration": "G-CKNG",
+      "type": "Schleicher ASW 28-18",
+      "class": "glider",
+      "seats": 1,
+      "club": false
+    },
+    {
+      "registration": "G-CLTN",
+      "type": "Schempp-Hirth Ventus 2cxa FES",
+      "class": "glider",
+      "seats": 1,
+      "club": false
+    },
+    {
+      "registration": "G-DCRO",
+      "type": "Glasflügel Libelle 201B",
+      "class": "glider",
+      "seats": 1,
+      "club": false
+    },
+    {
+      "registration": "G-DCTV",
+      "type": "SZD-30 Pirat",
+      "class": "glider",
+      "seats": 1,
+      "club": false
+    },
+    {
+      "registration": "G-DDFC",
+      "type": "Standard Cirrus",
+      "class": "glider",
+      "seats": 1,
+      "club": false
+    },
+    {
+      "registration": "G-DDKD",
+      "type": "Glasflügel H206 Hornet",
+      "class": "glider",
+      "seats": 1,
+      "club": false
+    },
+    {
+      "registration": "G-DDLY",
+      "type": "Eiriavion PIK-20D",
+      "class": "glider",
+      "seats": 1,
+      "club": false
+    },
+    {
+      "registration": "G-DDMS",
+      "type": "Glasflügel Libelle H201B",
+      "class": "glider",
+      "seats": 1,
+      "club": false
+    },
+    {
+      "registration": "G-DEHY",
+      "type": "Slingsby T65 Vega",
+      "class": "glider",
+      "seats": 1,
+      "club": false
+    },
+    {
+      "registration": "G-DEKJ",
+      "type": "Schempp-Hirth Ventus B",
+      "class": "glider",
+      "seats": 1,
+      "club": false
+    },
+    {
+      "registration": "G-DEKX",
+      "type": "Schleicher Ka 6E",
+      "class": "glider",
+      "seats": 1,
+      "club": false
+    },
+    {
+      "registration": "G-DEPX",
+      "type": "Schempp-Hirth Ventus B",
+      "class": "glider",
+      "seats": 1,
+      "club": false
+    },
+    {
+      "registration": "G-DFES",
+      "type": "Schempp-Hirth Discus 2c FES",
+      "class": "glider",
+      "seats": 1,
+      "club": false
+    },
+    {
+      "registration": "G-DMAR",
+      "type": "Schleicher ASW 17",
+      "class": "glider",
+      "seats": 1,
+      "club": false
+    },
+    {
+      "registration": "G-VENC",
+      "type": "Schempp-Hirth Ventus 2",
+      "class": "glider",
+      "seats": 1,
+      "club": false
+    },
+    {
+      "registration": "904",
+      "type": "Slingsby Skylark",
+      "class": "glider",
+      "seats": 1,
+      "club": false,
+      "notes": "Recorded by BGA number only."
+    }
+  ]
+}

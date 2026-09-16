@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="nl" id="html-root">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="theme-color" content="#306AD2" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable = no" />
+    <meta name="description" content="Gliding.App - The complete app for your gliding club." />
+    <meta name="keywords" content="gliding, zweefvliegen, soaring, aviation, gliding app" />
+    <meta name="author" content="Gliding.App Team" />
+    <meta property="og:title" content="Gliding.App" />
+    <meta property="og:description" content="The complete app for your gliding club." />
+    <meta property="og:image" content="./pwa-192x192.png" />
+    <meta property="og:url" content="https://gliding.app" />
+    
+    <style>
+      body {margin: 0;}
+      .loader {
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          height: 100vh;
+          background-color: #f3f3f3;
+          margin: 0;
+      }
+      .loader__inner {
+          border: 16px solid #f3f3f3;
+          border-top: 16px solid #3498db;
+          border-radius: 50%;
+          width: 120px;
+          height: 120px;
+          animation: spin 2s linear infinite;
+      }
+      @keyframes spin {
+          0% { transform: rotate(0deg); }
+          100% { transform: rotate(360deg); }
+      }
+  </style>
+    <script type="module" crossorigin src="/assets/index-D5ORZsHQ.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-Cq8BJ9aT.css">
+  <link rel="manifest" href="/manifest.webmanifest"></head>
+  <body>
+    <div id="root">
+      <div class="loader">
+        <div class="loader__inner"></div>
+      </div>
+    </div>
+    <script>
+
+      // modify header with proper logo's and titles
+      const isZweef = window.location.host.endsWith('zweef.app')
+      const path = isZweef ? 'zweef' : 'gliding'
+
+      // Set language: respect user's stored preference first, fall back to domain default.
+      // This prevents Chrome from auto-translating pages already in the user's chosen language.
+      const lang = localStorage.language || (isZweef ? 'nl' : 'en');
+      document.getElementById('html-root').lang = lang;
+
+      link = document.createElement('link');
+      link.rel = 'icon';
+      link.href = `./${path}/favicon.png`
+      document.head.appendChild(link);
+
+      link = document.createElement('link');
+      link.rel = 'apple-touch-icon';
+      link.href = `./${path}/logo-192x192.png`
+      document.head.appendChild(link);
+
+      document.title = isZweef ? 'Zweef.App' : 'GlidingApp';
+
+      window.zweef = {};
+      window.zweefplan = 'small'
+    </script>
+  </body>
+</html>

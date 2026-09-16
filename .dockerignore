@@ -1,0 +1,14 @@
+**/node_modules
+**/dist
+**/coverage
+**/data
+**/test
+**/*.log
+secret
+**/secret
+.env
+.env.*
+sync.env
+credentials
+deploy
+.git

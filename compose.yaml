@@ -1,0 +1,73 @@
+# Deployed under /opt/swgc. The host needs, beside this checkout (none of them committed):
+#   .env                   SITE_ADDRESS=<hostname Caddy gets a certificate for>
+#   sync.env               GA_SCHEMA and GA_KEY for the sync (mode 600)
+#   deploy/basicauth.caddy Caddy basic_auth block (BRIEF §14: the site is not public)
+#   data/                  sqlite/, igc/, derived/, backups/ — owned by uid 1000 (the image's node user)
+# Nightly sync and backup run from the systemd timer in deploy/.
+#
+# Every service uses the host network: Oracle's Ubuntu image rejects forwarded traffic (the
+# FORWARD chain ends in REJECT), so bridge-networked containers cannot reach DNS or the internet.
+# The API binds loopback only; Caddy is the one public listener (80/443).
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS in .env}
+    volumes:
+      # The directory, not single files: a file mount keeps the old inode when the file is
+      # replaced, so `caddy reload` would silently read the previous Caddyfile.
+      - ./deploy:/etc/caddy:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+
+  api:
+    build:
+      context: .
+      network: host
+    image: swgc:latest
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      HOST: 127.0.0.1
+      PORT: '8080'
+      TRUST_PROXY: 'true'
+    volumes:
+      - ./data:/data
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8080/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+
+  sync:
+    image: swgc:latest
+    pull_policy: never
+    profiles: ['manual']
+    network_mode: host
+    command: ['node', 'packages/sync/src/cli.ts', 'sync']
+    env_file: sync.env
+    volumes:
+      - ./data:/data
+
+  backup:
+    image: swgc:latest
+    pull_policy: never
+    profiles: ['manual']
+    network_mode: none
+    command: ['node', 'packages/db/scripts/backup.ts']
+    volumes:
+      - ./data:/data
+
+volumes:
+  caddy_data:
+  caddy_config:

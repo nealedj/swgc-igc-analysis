@@ -1,0 +1,16 @@
+{
+  "name": "@swgc/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "gen:geoid": "node scripts/gen-geoid-grid.ts"
+  },
+  "devDependencies": {
+    "egm96-universal": "^1.1.1"
+  }
+}

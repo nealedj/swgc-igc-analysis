@@ -1,0 +1,21 @@
+{
+  "name": "@swgc/sync",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "sync": "node src/cli.ts sync",
+    "fleet:audit": "node src/cli.ts fleet-audit",
+    "probe:fis": "node src/cli.ts probe-fis"
+  },
+  "dependencies": {
+    "@swgc/core": "workspace:*",
+    "@swgc/db": "workspace:*",
+    "drizzle-orm": "^0.45.2",
+    "zod": "^4.6.2"
+  }
+}

@@ -1,0 +1,12 @@
+[Unit]
+Description=SWGC IGC analysis: database backup, then gliding.app sync
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/swgc
+# Snapshot the last good database before the sync writes to it.
+ExecStart=/usr/bin/docker compose run --rm backup
+ExecStart=/usr/bin/docker compose run --rm sync

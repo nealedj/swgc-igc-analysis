@@ -1,0 +1,26 @@
+{
+  "name": "@swgc/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "start": "node src/server.ts",
+    "dev": "node --watch src/server.ts"
+  },
+  "dependencies": {
+    "@fastify/compress": "^9.2.0",
+    "@fastify/static": "^10.1.3",
+    "@swgc/core": "workspace:*",
+    "@swgc/db": "workspace:*",
+    "drizzle-orm": "^0.45.2",
+    "fastify": "^5.12.4",
+    "zod": "^4.6.2"
+  },
+  "devDependencies": {
+    "@swgc/sync": "workspace:*"
+  }
+}

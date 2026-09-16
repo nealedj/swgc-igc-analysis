@@ -1,0 +1,9 @@
+packages:
+  - 'packages/*'
+
+# Native/postinstall scripts are not needed: better-sqlite3 ships prebuilt binaries for
+# linux-x64 and linux-arm64 (glibc and musl), and esbuild's postinstall only re-checks its
+# platform binary. Declining them keeps installs working without python3/make/g++.
+allowBuilds:
+  better-sqlite3: false
+  esbuild: false

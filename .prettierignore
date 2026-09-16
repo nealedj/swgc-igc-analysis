@@ -1,0 +1,8 @@
+BRIEF.md
+pnpm-lock.yaml
+packages/*/src/**/*-grid.ts
+packages/*/test/fixtures/
+coverage/
+data/
+packages/db/drizzle/
+packages/*/dist/

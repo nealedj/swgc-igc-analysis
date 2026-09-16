@@ -1,0 +1,13 @@
+node_modules/
+dist/
+coverage/
+data/
+.env
+.env.*
+secret
+*.log
+
+# Server-side deploy secrets (generated on the host, never committed)
+sync.env
+deploy/basicauth.caddy
+credentials

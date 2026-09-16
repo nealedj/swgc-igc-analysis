@@ -1,0 +1,30 @@
+{
+  "name": "swgc-igc-analysis",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.4.1",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "pnpm -r typecheck",
+    "format": "prettier --write .",
+    "sync": "pnpm --filter @swgc/sync sync",
+    "fleet:audit": "pnpm --filter @swgc/sync fleet:audit",
+    "probe:fis": "pnpm --filter @swgc/sync probe:fis",
+    "db:generate": "pnpm --filter @swgc/db db:generate",
+    "api": "pnpm --filter @swgc/api start",
+    "api:dev": "pnpm --filter @swgc/api dev",
+    "web:dev": "pnpm --filter @swgc/web dev",
+    "web:build": "pnpm --filter @swgc/web build"
+  },
+  "devDependencies": {
+    "@types/node": "^26.5.1",
+    "@vitest/coverage-v8": "^5.0.0",
+    "prettier": "^3.9.6",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.0"
+  }
+}

@@ -1,0 +1,17 @@
+{$SITE_ADDRESS} {
+	# Flight tracks joined to named pilots are personal data: nothing is served without a login.
+	import /etc/caddy/basicauth.caddy
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Robots-Tag "noindex, nofollow"
+		# Tile servers (OpenStreetMap's usage policy) require a Referer: send the origin only,
+		# never the path or the filter query string.
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+
+	# The API compresses JSON itself and trace bundles are already gzipped.
+	reverse_proxy 127.0.0.1:8080
+}
