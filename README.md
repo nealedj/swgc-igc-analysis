@@ -16,6 +16,13 @@ deployed site sits behind a login.
 [`BRIEF.md`](BRIEF.md) is the full design brief. It covers the gliding.app API's
 quirks, the data model, altitude calibration, the rendering modes and the milestones.
 
+## Demo
+
+A one-minute tour of the 2026 season with pilot names anonymised: density, corridor,
+gates, flight detail and the 3D approach view.
+
+https://github.com/user-attachments/assets/d212c506-3de0-4954-a505-df36e4cc881a
+
 ## Stack
 
 TypeScript (strict) on Node 22, in a pnpm workspace:
