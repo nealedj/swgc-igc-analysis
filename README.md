@@ -69,6 +69,10 @@ pnpm sync -- --years 2026      # specific years
 Exit codes: `0` ok, `1` completed with errors, `2` could not run (configuration, network,
 auth).
 
+A sync also completes with errors, and `/api/health` reports `failing`, when the newest
+traces show that something changed upstream: none of the 50 newest flights with traces left
+from the home field (checked once there are 20), or the 3 newest traces were all refused.
+
 Other commands:
 
 - `pnpm fleet:audit`: compare the curated fleet table (`packages/sync/fleet/`) with

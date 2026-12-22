@@ -155,6 +155,10 @@ const API = {
 
 interface MockOptions {
   clubStatus?: number;
+  club?: Record<string, unknown>;
+  flights?: unknown[];
+  /** Storage refuses keys containing any of these. */
+  refuse?: string[];
 }
 
 function mockFetch(opts: MockOptions = {}) {
@@ -174,14 +178,17 @@ function mockFetch(opts: MockOptions = {}) {
         return new Response('{"detail":"no"}', { status: 403 });
       const p = url.slice('https://admin.gliding.app/club/swgc/api/'.length);
       if (p === 'club.json')
-        return opts.clubStatus ? new Response('{}', { status: opts.clubStatus }) : json(API.club);
+        return opts.clubStatus
+          ? new Response('{}', { status: opts.clubStatus })
+          : json(opts.club ?? API.club);
       if (p === 'aircraft.json') return json(API.aircraft);
       if (p === 'accounts.json') return json(API.accounts);
       if (p === 'accounts.json?inactive=1') return json(API.inactive);
-      if (p === 'flights.json?year=2026') return json(API.flights2026);
+      if (p === 'flights.json?year=2026') return json(opts.flights ?? API.flights2026);
       if (p === 'flights.json?year=2025') return json([]);
     }
     if (url.startsWith('https://s3.test/media/')) {
+      if (opts.refuse?.some((k) => url.includes(k))) return new Response('', { status: 403 });
       if (url.endsWith('shell.igc')) return new Response(SPA_SHELL, { status: 200 });
       if (url.includes('/u-3/')) return new Response(CIRCUIT_GEOID, { status: 200 });
       if (url.endsWith('.igc')) return new Response(CIRCUIT, { status: 200 });
@@ -439,5 +446,93 @@ describe('runSync end to end', () => {
     ).rejects.toMatchObject({
       kind: 'schema-not-found',
     });
+  });
+});
+
+describe('checks on the newest traces', () => {
+  /** `n` flights with traces on successive days, oldest first: igc/t-1/ … igc/t-n/. */
+  const season = (n: number, site = 'GB-0392') =>
+    Array.from({ length: n }, (_, i) =>
+      flightRecord({
+        id: i + 1,
+        uuid: `t-${i + 1}`,
+        datum: `2026-06-${String(i + 1).padStart(2, '0')}`,
+        kist_id: 7,
+        registratie: 'G-CLPX',
+        vertrek_vliegveld: site,
+        igc: `igc/t-${i + 1}/a.igc`,
+      }),
+    );
+  const { airfield_icao, ...clubWithoutCode } = API.club;
+
+  const run = async (mock: MockOptions, download = true) => {
+    const { cfg, db } = setup();
+    const report = await runSync(cfg, db, {
+      years: [2026],
+      fetch: mockFetch(mock).fetch,
+      sleep: noSleep,
+      download,
+      derive: false,
+    });
+    return { report, db, status: db.select().from(syncRun).get()!.status };
+  };
+
+  it('recognises the home field from airfield_abr', async () => {
+    const club = { ...clubWithoutCode, airfield_abr: airfield_icao };
+    const { report, db, status } = await run({ club, flights: season(20) }, false);
+    expect(report.errors).toEqual([]);
+    expect(status).toBe('ok');
+    expect(
+      db
+        .select()
+        .from(flight)
+        .all()
+        .every((f) => f.isHomeDeparture),
+    ).toBe(true);
+  });
+
+  it('fails the run when no recent flight counts as home', async () => {
+    const { report, status } = await run({ club: clubWithoutCode, flights: season(20) }, false);
+    expect(report.errors).toEqual([expect.stringMatching(/departed from the home field/)]);
+    expect(status).toBe('failed');
+  });
+
+  it('does not judge home departures on a handful of flights', async () => {
+    const { report } = await run({ flights: season(19, 'Upwood') }, false);
+    expect(report.errors).toEqual([]);
+  });
+
+  it('fails the run, every time, while the newest traces are all refused', async () => {
+    const { cfg, db } = setup();
+    const flights = season(5);
+    const sync = (refuse: string[]) =>
+      runSync(cfg, db, {
+        years: [2026],
+        fetch: mockFetch({ flights, refuse }).fetch,
+        sleep: noSleep,
+        derive: false,
+      });
+    const refuse = ['/t-3/', '/t-4/', '/t-5/'];
+    for (let night = 0; night < 2; night++) {
+      expect((await sync(refuse)).errors).toEqual([expect.stringMatching(/all refused/)]);
+    }
+    expect((await sync([])).errors).toEqual([]);
+    expect(
+      db
+        .select()
+        .from(syncRun)
+        .all()
+        .map((r) => r.status),
+    ).toEqual(['failed', 'failed', 'ok']);
+  });
+
+  it('tolerates refused files when a newer trace downloads', async () => {
+    const { report, status } = await run({
+      flights: season(5),
+      refuse: ['/t-1/', '/t-2/', '/t-3/', '/t-4/'],
+    });
+    expect(report.filesRejected).toBe(4);
+    expect(report.errors).toEqual([]);
+    expect(status).toBe('ok');
   });
 });

@@ -5,6 +5,8 @@ export const ClubSchema = z.looseObject({
   name: z.string().nullish(),
   full_name: z.string().nullish(),
   airfield: z.string().nullish(),
+  /** Site code used in flight records. gliding.app renamed `airfield_icao` to this in 2026. */
+  airfield_abr: z.string().nullish(),
   airfield_icao: z.string().nullish(),
   airfield_altitude: z.number().nullish(),
   airfield_latitude: z.number().nullish(),

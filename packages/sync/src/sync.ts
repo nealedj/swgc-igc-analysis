@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { and, eq, inArray, isNotNull, like, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, like, sql } from 'drizzle-orm';
 import {
   classifyTraining,
   decodeTrace,
@@ -123,6 +123,13 @@ const FIELD_ELEVATION_TOLERANCE_M = 10;
 
 const MAX_STORED_ERRORS = 200;
 
+/** The newest flights with traces checked for a home departure, and the fewest worth judging. */
+const HOME_CHECK_FLIGHTS = 50;
+const HOME_CHECK_MIN_FLIGHTS = 20;
+
+/** This many of the newest traces all refused means downloads are broken, not one bad file. */
+const REFUSED_CHECK_FLIGHTS = 3;
+
 /**
  * One-shot sync: preflight → reference data → index → download → derive → audit.
  * Every stage is idempotent and resumable: state lives in SQLite, updated per record/file.
@@ -192,6 +199,7 @@ export async function runSync(cfg: SyncConfig, db: Db, opts: SyncOptions): Promi
     const field = resolveField(club, cfg);
     report.field = field;
     const isHome = homeSiteMatcher([
+      club.airfield_abr,
       club.airfield_icao,
       club.name,
       club.airfield,
@@ -267,6 +275,7 @@ export async function runSync(cfg: SyncConfig, db: Db, opts: SyncOptions): Promi
       measureRunway(cfg, db, field, report, log, nowIso);
     }
     summariseTraces(db, report);
+    checkRecentTraces(db, opts, report);
   } catch (err) {
     report.errors.push(errorMessage(err));
     finish('failed');
@@ -275,6 +284,44 @@ export async function runSync(cfg: SyncConfig, db: Db, opts: SyncOptions): Promi
 
   finish(report.errors.length ? 'failed' : 'ok');
   return report;
+}
+
+/**
+ * Catch upstream changes that leave each record valid but the result useless. Both checks look at
+ * the newest flights with traces, not at this run's work, so the run keeps failing until the
+ * problem clears, and an old file that is permanently missing does not trip them.
+ */
+function checkRecentTraces(db: Db, opts: SyncOptions, report: SyncReport): void {
+  const recent = db
+    .select({ isHome: flight.isHomeDeparture, igcStatus: flight.igcStatus })
+    .from(flight)
+    .where(
+      and(
+        eq(flight.isDeleted, false),
+        isNotNull(flight.igcKey),
+        inArray(sql`substr(${flight.date}, 1, 4)`, opts.years.map(String)),
+      ),
+    )
+    .orderBy(desc(flight.date), desc(flight.startTime), flight.uuid)
+    .limit(HOME_CHECK_FLIGHTS)
+    .all();
+
+  if (recent.length >= HOME_CHECK_MIN_FLIGHTS && !recent.some((f) => f.isHome)) {
+    report.errors.push(
+      `none of the ${recent.length} newest flights with traces departed from the home field, so the default view will not show them: check the site code in club.json, or set HOME_SITES`,
+    );
+  }
+
+  const newest = recent.slice(0, REFUSED_CHECK_FLIGHTS);
+  if (
+    (opts.download ?? true) &&
+    newest.length === REFUSED_CHECK_FLIGHTS &&
+    newest.every((f) => f.igcStatus === 'rejected')
+  ) {
+    report.errors.push(
+      `the ${newest.length} newest traces were all refused (${report.filesRejected} refused in this run): check IGC_BASE_URL and access to the media bucket`,
+    );
+  }
 }
 
 function resolveField(club: Club, cfg: SyncConfig): LatLon {
