@@ -9,7 +9,7 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "start": "node src/server.ts",
-    "dev": "node --watch src/server.ts"
+    "dev": "NAMES_FOR=everyone node --watch src/server.ts"
   },
   "dependencies": {
     "@fastify/compress": "^9.2.0",

@@ -3,6 +3,7 @@ import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import type { Db } from '@swgc/db';
 import { z } from 'zod';
+import { KeyedIds, registerLoginRoute, type PublicIds } from './access.ts';
 import type { ApiConfig } from './config.ts';
 import { registerAnalysisRoutes } from './analysis.ts';
 import { ApiError, type AppContext } from './context.ts';
@@ -17,6 +18,8 @@ export interface BuildAppOptions {
   db: Db;
   config: ApiConfig;
   now?: () => Date;
+  /** How stored ids are published; keyed pseudonyms unless a test needs readable ones. */
+  ids?: PublicIds;
   logger?: FastifyServerOptions['logger'];
 }
 
@@ -26,11 +29,13 @@ export function buildApp(opts: BuildAppOptions): FastifyInstance {
     trustProxy: opts.config.trustProxy,
     bodyLimit: 256 * 1024,
   });
+  const now = opts.now ?? (() => new Date());
   const ctx: AppContext = {
     db: opts.db,
     config: opts.config,
-    now: opts.now ?? (() => new Date()),
+    now,
     tracks: new TrackCache(opts.config.derivedDir),
+    ids: opts.ids ?? new KeyedIds(opts.db, now().toISOString()),
   };
 
   // Flight lists are large, repetitive JSON. Trace bundles are gzipped by their route and pass through.
@@ -87,6 +92,11 @@ export function buildApp(opts: BuildAppOptions): FastifyInstance {
 
   // Registered as a plugin so the routes load after the compression hook is in place.
   void app.register(async (scope) => {
+    // The same URL answers differently once logged in, so responses must not be stored.
+    scope.addHook('onRequest', async (_req, reply) => {
+      reply.header('Cache-Control', 'private, no-store');
+    });
+    registerLoginRoute(scope);
     registerHealthRoutes(scope, ctx);
     registerMetaRoutes(scope, ctx);
     registerFlightRoutes(scope, ctx);

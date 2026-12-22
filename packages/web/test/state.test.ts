@@ -17,6 +17,7 @@ import {
   defaultFilters,
   emptyFilters,
   latestSeason,
+  loginUrl,
   parseState,
   serialiseState,
   type AppState,
@@ -141,6 +142,13 @@ describe('URL state', () => {
     expect(state.filters.radiusM).toBe(500);
     expect(state.ui.mode).toBe('auto');
     expect(state.ui.units).toBe('ft');
+  });
+
+  it('logs in and returns to the same view with names shown', () => {
+    expect(full.ui.anon).toBe(true);
+    const url = new URL(loginUrl(full), 'https://example.org');
+    expect(url.pathname).toBe('/login');
+    expect(parseState(url.search).state).toEqual({ ...full, ui: { ...full.ui, anon: false } });
   });
 
   it('builds the API query with the API names and nothing UI-only', () => {

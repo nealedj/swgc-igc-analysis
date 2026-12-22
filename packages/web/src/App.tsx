@@ -52,6 +52,7 @@ import {
   type Meta,
 } from './state/api.ts';
 import {
+  aircraftLabel,
   formatDistance,
   formatDuration,
   formatHeight,
@@ -72,6 +73,7 @@ import {
   isPresetAxis,
   latestSeason,
   MAX_GATES,
+  loginUrl,
   segmentParam,
   type Filters,
   type LatLon,
@@ -105,6 +107,15 @@ export function App() {
       .catch((e: unknown) => setMetaError((e as Error).message));
   }, [explicit, update]);
 
+  // The server anonymises whatever we ask for unless the visitor is logged in.
+  const canIdentify = meta?.access.names ?? false;
+  const anonymise = !canIdentify || ui.anon;
+  const toggleAnonymise = (): void => {
+    if (canIdentify) patchUi({ anon: !ui.anon });
+    // Leaves the app for the browser's login prompt, and comes back to this same view.
+    else window.location.assign(loginUrl(state));
+  };
+
   const patchFilters = useCallback(
     (patch: Partial<Filters>) => update((s) => ({ ...s, filters: { ...s.filters, ...patch } })),
     [update],
@@ -115,7 +126,7 @@ export function App() {
   );
 
   // ---- Flights for the filters, and the display mode they call for.
-  const flightsResult = useFlights(meta ? apiQuery(filters, ui.anon) : null);
+  const flightsResult = useFlights(meta ? apiQuery(filters, anonymise) : null);
   const list = flightsResult.data;
   const flights = useMemo(() => list?.flights ?? [], [list]);
   const count = list?.total ?? 0;
@@ -466,7 +477,7 @@ export function App() {
   const detail = ui.pin && meta && (
     <Detail
       uuid={ui.pin}
-      anonymise={ui.anon}
+      anonymise={anonymise}
       units={ui.units}
       store={store}
       maxPerRequest={meta.definitions.maxTracesPerRequest}
@@ -542,9 +553,14 @@ export function App() {
           <button
             type="button"
             className="btn"
-            aria-pressed={ui.anon}
-            onClick={() => patchUi({ anon: !ui.anon })}
-            title="Replace pilot names with stable pseudonyms"
+            aria-pressed={anonymise}
+            disabled={!meta}
+            onClick={toggleAnonymise}
+            title={
+              canIdentify || !meta
+                ? 'Replace pilot names with pseudonyms and hide private registrations'
+                : 'Pilot names and private registrations are hidden. Log in to show them.'
+            }
           >
             Anonymise
           </button>
@@ -923,7 +939,7 @@ function Tooltip({
   const t = f.trace;
   return (
     <div className="tooltip" style={{ left: x + 14, top: y + 14 }} role="tooltip">
-      <strong>{f.aircraft?.registration ?? f.registrationRaw ?? 'Unknown aircraft'}</strong>{' '}
+      <strong>{aircraftLabel(f)}</strong>{' '}
       <span className="muted">{f.aircraft?.type ?? f.typeRaw ?? ''}</span>
       <dl>
         {point && (

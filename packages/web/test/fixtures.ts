@@ -41,6 +41,7 @@ export function makeFlight(over: Partial<Flight> = {}): Flight {
 }
 
 export const META: Meta = {
+  access: { names: true },
   field: { lat: 51.719348, lon: -2.848748, elevationM: 26, source: 'club.json' },
   dateBounds: { first: '2025-01-04', last: '2026-09-09' },
   counts: { flights: 3395, withTrace: 1828, calibrated: 1571, training: 1511, nonTraining: 1884 },

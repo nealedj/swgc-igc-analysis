@@ -27,6 +27,7 @@ import {
   type MatchTier,
 } from '@swgc/db';
 import { z } from 'zod';
+import { mayIdentify, pseudonym, requestedFlight, type PublicIds } from './access.ts';
 import { ApiError, resolveField, type AppContext, type FieldReference } from './context.ts';
 import { evaluateGate, type CrossingJson, type GateQuery } from './gate.ts';
 import {
@@ -80,7 +81,10 @@ export const filterShape = {
   /** Metres above the field datum at the crossing. Min inclusive, max exclusive. */
   throughHeightMin: qNumber(),
   throughHeightMax: qNumber(),
-  /** Replace pilot names with stable pseudonyms. */
+  /**
+   * Replace pilot names with stable pseudonyms and leave out private registrations. Always on
+   * for callers who are not logged in.
+   */
   anonymise: qBool,
 };
 
@@ -252,14 +256,10 @@ export function flightConditions(f: FlightFilters): SQL[] {
 }
 
 export interface PilotJson {
-  /** Null for a name on the record that matched no known pilot. */
+  /** Published id (see `PublicIds`); null for a name that matched no known pilot. */
   id: number | null;
   name: string;
   isInstructor: boolean;
-}
-
-export function pseudonym(id: number): string {
-  return `Pilot ${id}`;
 }
 
 function pilotJson(
@@ -267,10 +267,16 @@ function pilotJson(
   name: string | null,
   instructor: boolean | null,
   raw: string | null,
+  ids: PublicIds,
   anonymise: boolean,
 ): PilotJson | null {
   if (id !== null) {
-    return { id, name: anonymise ? pseudonym(id) : (name ?? ''), isInstructor: !!instructor };
+    const publicId = ids.pilot(id);
+    return {
+      id: publicId,
+      name: anonymise ? pseudonym(publicId) : (name ?? ''),
+      isInstructor: !!instructor,
+    };
   }
   const trimmed = raw?.trim();
   if (!trimmed) return null;
@@ -278,6 +284,7 @@ function pilotJson(
 }
 
 export interface FlightJson {
+  /** Published id (see `PublicIds`), not gliding.app's uuid. */
   uuid: string;
   date: string;
   /** Local wall-clock "HH:MM" as recorded by gliding.app. */
@@ -285,8 +292,9 @@ export interface FlightJson {
   landTime: string | null;
   durationMin: number | null;
   aircraft: {
-    id: number;
-    registration: string;
+    /** Null, like the registration, for a private aircraft when anonymised. */
+    id: number | null;
+    registration: string | null;
     type: string | null;
     class: AircraftClass | null;
     seats: number | null;
@@ -324,11 +332,13 @@ export interface FlightJson {
   crossing?: CrossingJson;
 }
 
-export function toFlightJson(r: FlightDbRow, anonymise: boolean): FlightJson {
+export function toFlightJson(r: FlightDbRow, ids: PublicIds, anonymise: boolean): FlightJson {
+  // A private aircraft's registration leads to its owner through the public CAA register.
+  const hideRegistration = anonymise && !r.isClub;
   const overridden = r.isTrainingOverride !== null;
   const usableTrace = r.traceUuid !== null && r.parseStatus === 'ok';
   return {
-    uuid: r.uuid,
+    uuid: ids.flight(r.uuid),
     date: r.date,
     startTime: r.startTime,
     landTime: r.landTime,
@@ -337,18 +347,18 @@ export function toFlightJson(r: FlightDbRow, anonymise: boolean): FlightJson {
       r.aircraftId === null
         ? null
         : {
-            id: r.aircraftId,
-            registration: r.registration!,
+            id: hideRegistration ? null : r.aircraftId,
+            registration: hideRegistration ? null : r.registration!,
             type: r.aircraftType,
             class: r.aircraftClass,
             seats: r.seats,
             isClub: !!r.isClub,
           },
-    registrationRaw: r.registrationRaw,
+    registrationRaw: hideRegistration ? null : r.registrationRaw,
     typeRaw: r.typeRaw,
     matchTier: r.matchTier,
-    p1: pilotJson(r.p1Id, r.p1Name, r.p1Instructor, r.p1NameRaw, anonymise),
-    p2: pilotJson(r.p2Id, r.p2Name, r.p2Instructor, r.p2NameRaw, anonymise),
+    p1: pilotJson(r.p1Id, r.p1Name, r.p1Instructor, r.p1NameRaw, ids, anonymise),
+    p2: pilotJson(r.p2Id, r.p2Name, r.p2Instructor, r.p2NameRaw, ids, anonymise),
     launchMethod: r.launchMethod,
     departureSite: r.departureSite,
     arrivalSite: r.arrivalSite,
@@ -377,8 +387,14 @@ export function toFlightJson(r: FlightDbRow, anonymise: boolean): FlightJson {
 export function registerFlightRoutes(app: FastifyInstance, ctx: AppContext): void {
   app.get('/api/flights', (req) => {
     const q = FlightListQuerySchema.parse(req.query);
-    const anonymise = q.anonymise ?? false;
-    const { rows, approaches, crossings, proximity, through } = selectFlights(ctx, q, req.log);
+    const identify = mayIdentify(ctx.config, req);
+    const anonymise = !identify || (q.anonymise ?? false);
+    const { rows, approaches, crossings, proximity, through } = selectFlights(
+      ctx,
+      q,
+      identify,
+      req.log,
+    );
     const offset = q.offset ?? 0;
     const limit = q.limit ?? DEFAULT_FLIGHT_LIMIT;
     return {
@@ -389,7 +405,7 @@ export function registerFlightRoutes(app: FastifyInstance, ctx: AppContext): voi
       ...(proximity ? { proximity } : {}),
       ...(through ? { through } : {}),
       flights: rows.slice(offset, offset + limit).map((r) => {
-        const json = toFlightJson(r, anonymise);
+        const json = toFlightJson(r, ctx.ids, anonymise);
         const approach = approaches.get(r.uuid);
         const crossing = crossings.get(r.uuid);
         return { ...json, ...(approach ? { approach } : {}), ...(crossing ? { crossing } : {}) };
@@ -398,10 +414,13 @@ export function registerFlightRoutes(app: FastifyInstance, ctx: AppContext): voi
   });
 
   app.get<{ Params: { uuid: string } }>('/api/flights/:uuid', (req) => {
-    const { uuid } = req.params;
-    const { anonymise } = z.object({ anonymise: qBool }).parse(req.query);
-    const row = ID_RE.test(uuid) ? queryFlights(ctx.db, [eq(flight.uuid, uuid)])[0] : undefined;
-    if (!row) throw new ApiError(404, 'flight-not-found', `No flight with uuid "${uuid}".`);
+    const id = req.params.uuid;
+    const identify = mayIdentify(ctx.config, req);
+    const q = z.object({ anonymise: qBool }).parse(req.query);
+    const anonymise = !identify || (q.anonymise ?? false);
+    const uuid = ID_RE.test(id) ? requestedFlight(ctx.ids, id, identify) : null;
+    const row = uuid ? queryFlights(ctx.db, [eq(flight.uuid, uuid)])[0] : undefined;
+    if (!uuid || !row) throw new ApiError(404, 'flight-not-found', `No flight with uuid "${id}".`);
 
     const f = ctx.db
       .select({
@@ -420,11 +439,12 @@ export function registerFlightRoutes(app: FastifyInstance, ctx: AppContext): voi
       .where(eq(flight.uuid, uuid))
       .get()!;
     const t = ctx.db.select().from(trace).where(eq(trace.flightUuid, uuid)).get();
-    const json = toFlightJson(row, anonymise ?? false);
+    const json = toFlightJson(row, ctx.ids, anonymise);
 
     return {
       ...json,
-      gaId: f.gaId,
+      // The record's own keys at gliding.app lead back to the pilot.
+      gaId: anonymise ? null : f.gaId,
       isPrivate: f.isPrivate,
       apiIsTraining: f.apiIsTraining,
       trainingRule: {
@@ -432,7 +452,12 @@ export function registerFlightRoutes(app: FastifyInstance, ctx: AppContext): voi
         confidence: row.trainingConfidence,
         reason: f.ruleReason,
       },
-      igc: { status: f.igcStatus, bytes: f.igcBytes, sha256: f.igcSha256, error: f.igcError },
+      igc: {
+        status: f.igcStatus,
+        bytes: f.igcBytes,
+        sha256: anonymise ? null : f.igcSha256,
+        error: f.igcError,
+      },
       syncedAt: f.syncedAt,
       traceDetail: t
         ? {
@@ -483,14 +508,19 @@ export interface FlightSelection {
 /**
  * Flights matching every filter, including the trace-based ones (proximity, gate crossing),
  * with what those tests found for each. Shared by the list, corridor and gate endpoints.
+ * Unless the caller may `identify` people, filters cannot be used to do so either.
  */
 export function selectFlights(
   ctx: AppContext,
   q: FlightFilters,
+  identify: boolean,
   log: FastifyBaseLogger,
 ): FlightSelection {
   const datum: HeightDatum = q.datum ?? 'amsl';
-  let rows = queryFlights(ctx.db, flightConditions(q));
+  const pilots = q.pilot?.flatMap((id) => ctx.ids.pilotId(id) ?? (identify ? [id] : []));
+  const conditions = flightConditions({ ...q, pilot: pilots });
+  if (!identify && q.registration) conditions.push(eq(aircraft.isClub, true));
+  let rows = queryFlights(ctx.db, conditions);
   const approaches = new Map<string, ApproachJson>();
   const crossings = new Map<string, CrossingJson>();
   const out: FlightSelection = { rows, approaches, crossings };

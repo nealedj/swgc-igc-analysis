@@ -7,6 +7,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { encodeBundle, LOD_TOLERANCES_M } from '@swgc/core';
 import { derivedTracePath, flight, trace } from '@swgc/db';
 import { z } from 'zod';
+import { mayIdentify, requestedFlight } from './access.ts';
 import { ApiError, type AppContext } from './context.ts';
 import { ID_RE, list, qNumber } from './query.ts';
 
@@ -52,7 +53,8 @@ async function sendTraces(
   reply: FastifyReply,
 ): Promise<FastifyReply> {
   const q = TraceRequestSchema.parse(input ?? {});
-  const ids = q.ids;
+  const identify = mayIdentify(ctx.config, req);
+  const ids = q.ids?.map((id) => requestedFlight(ctx.ids, id, identify));
   if (!ids) {
     throw new ApiError(
       400,
@@ -70,7 +72,8 @@ async function sendTraces(
     );
   }
 
-  const unique = [...new Set(ids)];
+  // Null for an id that is not a published one: no trace.
+  const unique = [...new Set(ids)].filter((id) => id !== null);
   const derivedAt = new Map(
     ctx.db
       .select({ uuid: trace.flightUuid, derivedAt: trace.derivedAt })
@@ -89,7 +92,7 @@ async function sendTraces(
 
   // Same ids, LOD and derivation timestamps → same bytes. Weak, since gzip varies the encoding.
   const etag = `W/"${createHash('sha256')
-    .update(`${lod}|${ids.map((id) => `${id}:${derivedAt.get(id) ?? '-'}`).join('|')}`)
+    .update(`${lod}|${ids.map((id) => `${id}:${(id && derivedAt.get(id)) ?? '-'}`).join('|')}`)
     .digest('base64url')}"`;
   reply
     .header('ETag', etag)
@@ -113,8 +116,8 @@ async function sendTraces(
       }
     }),
   );
-  const bundle = encodeBundle(ids.map((id) => blobs.get(id) ?? null));
-  const missing = ids.filter((id) => !blobs.get(id)).length;
+  const bundle = encodeBundle(ids.map((id) => (id && blobs.get(id)) || null));
+  const missing = ids.filter((id) => !id || !blobs.get(id)).length;
 
   reply
     .header('Content-Type', 'application/octet-stream')

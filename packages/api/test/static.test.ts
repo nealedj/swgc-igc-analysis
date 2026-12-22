@@ -26,6 +26,7 @@ beforeAll(() => {
       port: 0,
       logLevel: 'silent',
       trustProxy: false,
+      namesFor: 'everyone',
       field: undefined,
       fieldElevationM: undefined,
       syncStaleHours: 36,

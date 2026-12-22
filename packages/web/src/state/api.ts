@@ -56,6 +56,8 @@ export interface RunwayStrip {
 }
 
 export interface Meta {
+  /** Without `names` (not logged in) every response is anonymised. */
+  access: { names: boolean };
   field: FieldReference | null;
   /** Measured by the sync from ground rolls, busiest first; absent from older APIs. */
   runways?: { strips: RunwayStrip[]; presets: AxisPreset[] } | null;
@@ -117,8 +119,9 @@ export interface Flight {
   landTime: string | null;
   durationMin: number | null;
   aircraft: {
-    id: number;
-    registration: string;
+    /** Null, like the registration, for a private aircraft when anonymised. */
+    id: number | null;
+    registration: string | null;
     type: string | null;
     class: string | null;
     seats: number | null;

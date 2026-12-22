@@ -10,6 +10,7 @@ import {
   type RunwaysMeta,
   type RunwayStripMeta,
 } from '@swgc/db';
+import type { PublicIds } from './access.ts';
 import type { ApiConfig } from './config.ts';
 import type { TrackCache } from './proximity.ts';
 
@@ -18,6 +19,7 @@ export interface AppContext {
   config: ApiConfig;
   now: () => Date;
   tracks: TrackCache;
+  ids: PublicIds;
 }
 
 export class ApiError extends Error {

@@ -13,6 +13,11 @@ const EnvSchema = z.object({
   /** Trust X-Forwarded-* from the reverse proxy. */
   TRUST_PROXY: bool.default(false),
   /**
+   * Who sees pilot names and private registrations. `members`: only requests the reverse proxy
+   * marks as logged in (needs TRUST_PROXY). `everyone`: no login, for local use only.
+   */
+  NAMES_FOR: z.enum(['members', 'everyone']).default('members'),
+  /**
    * Override the airfield reference the sync recorded. Proximity and "airborne" should use the
    * same reference the traces were derived against, so only set this together with the sync's.
    */
@@ -30,6 +35,7 @@ export interface ApiConfig extends DataPaths {
   port: number;
   logLevel: z.infer<typeof EnvSchema>['LOG_LEVEL'];
   trustProxy: boolean;
+  namesFor: 'members' | 'everyone';
   field: { lat: number; lon: number } | undefined;
   fieldElevationM: number | undefined;
   syncStaleHours: number;
@@ -58,6 +64,7 @@ export function loadApiConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     port: e.PORT,
     logLevel: e.LOG_LEVEL,
     trustProxy: e.TRUST_PROXY,
+    namesFor: e.NAMES_FOR,
     field:
       e.FIELD_LAT !== undefined && e.FIELD_LON !== undefined
         ? { lat: e.FIELD_LAT, lon: e.FIELD_LON }

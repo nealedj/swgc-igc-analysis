@@ -12,6 +12,7 @@ import {
 } from '@swgc/core';
 import type { RunwayStripMeta } from '@swgc/db';
 import { z } from 'zod';
+import { mayIdentify } from './access.ts';
 import { ApiError, resolveRunways, type AppContext } from './context.ts';
 import { checkFilters, filterShape, requireField, selectFlights } from './flights.ts';
 import { evaluateGate, segmentGeometry, type CrossingJson, type GateSegment } from './gate.ts';
@@ -201,7 +202,7 @@ export function registerAnalysisRoutes(app: FastifyInstance, ctx: AppContext): v
     const enu = makeEnu(field);
     const a = enu.toEnu(axis.a.lat, axis.a.lon);
     const b = enu.toEnu(axis.b.lat, axis.b.lon);
-    const selection = selectFlights(ctx, q, req.log);
+    const selection = selectFlights(ctx, q, mayIdentify(ctx.config, req), req.log);
     const passes: CorridorPass[] = [];
     const counts = { noTrace: 0, noPass: 0, excludedUncalibrated: 0, unreadable: 0 };
     for (const r of selection.rows) {
@@ -285,7 +286,7 @@ export function registerAnalysisRoutes(app: FastifyInstance, ctx: AppContext): v
     checkLength('gate', geom.lengthM, 10);
     const pass = q.pass ?? 'last';
     const direction = q.direction ?? 'any';
-    const selection = selectFlights(ctx, q, req.log);
+    const selection = selectFlights(ctx, q, mayIdentify(ctx.config, req), req.log);
     const crossings: Array<CrossingJson & { uuid: string }> = [];
     const counts = { noTrace: 0, noCrossing: 0, excludedUncalibrated: 0, unreadable: 0 };
     for (const r of selection.rows) {
@@ -299,7 +300,7 @@ export function registerAnalysisRoutes(app: FastifyInstance, ctx: AppContext): v
           pass,
           direction,
         });
-        if (out.kind === 'hit') crossings.push({ uuid: r.uuid, ...out.crossing });
+        if (out.kind === 'hit') crossings.push({ uuid: ctx.ids.flight(r.uuid), ...out.crossing });
         else if (out.kind === 'uncalibrated') counts.excludedUncalibrated++;
         else counts.noCrossing++;
       } catch (err) {

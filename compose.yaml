@@ -1,7 +1,7 @@
 # Deployed under /opt/swgc. The host needs, beside this checkout (none of them committed):
 #   .env                   SITE_ADDRESS=<hostname Caddy gets a certificate for>
 #   sync.env               GA_SCHEMA and GA_KEY for the sync (mode 600)
-#   deploy/basicauth.caddy Caddy basic_auth block (BRIEF §14: the site is not public)
+#   deploy/basicauth.caddy Caddy basic_auth block: the login that shows pilot names (BRIEF §14)
 #   data/                  sqlite/, igc/, derived/, backups/ — owned by uid 1000 (the image's node user)
 # Nightly sync and backup run from the systemd timer in deploy/.
 #
