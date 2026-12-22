@@ -434,6 +434,12 @@ export function serialiseState(s: AppState): string {
   return query(p);
 }
 
+/** Where to log in and come back to this view with names shown. */
+export function loginUrl(s: AppState): string {
+  const qs = serialiseState({ ...s, ui: { ...s.ui, anon: false } });
+  return qs ? `/login?${qs}` : '/login';
+}
+
 /** The `/api/flights` query for these filters: the same parameter names the URL uses. */
 export function apiQuery(f: Filters, anonymise: boolean): string {
   const p = new URLSearchParams();

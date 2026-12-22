@@ -10,8 +10,13 @@ circuit and approach at Usk. The map offers density, corridor (a p5–p95 latera
 envelope along a runway axis), gate (a height and offset distribution where flights
 cross a line) and individual-trace views.
 
-The site is not public. Flight tracks joined to named pilots are personal data, so the
-deployed site sits behind a login.
+Anyone can open the site, but flight tracks joined to named pilots are personal data, so
+visitors who are not logged in only get anonymised data:
+
+- pilot names become pseudonyms, and non-club aircraft lose their registrations
+- flight and pilot ids are opaque, because gliding.app's own lead back to the pilot
+
+The API enforces this. In the app, switching off **Anonymise** asks for the club login.
 
 [`BRIEF.md`](BRIEF.md) is the full design brief. It covers the gliding.app API's
 quirks, the data model, altitude calibration, the rendering modes and the milestones.
@@ -35,7 +40,7 @@ TypeScript (strict) on Node 22, in a pnpm workspace:
 | `packages/api`  | Fastify server for JSON and binary traces, which also serves the built web app                          |
 | `packages/web`  | React + Vite + MapLibre GL + deck.gl front end                                                          |
 
-Production runs on Docker Compose, with Caddy handling TLS and basic auth.
+Production runs on Docker Compose, with Caddy handling TLS and the login.
 
 ## Getting started
 
@@ -95,8 +100,11 @@ To serve the built app from the API instead:
 
 ```sh
 pnpm web:build
-WEB_DIST=packages/web/dist pnpm api
+WEB_DIST=packages/web/dist NAMES_FOR=everyone pnpm api
 ```
+
+There is no login without Caddy: `NAMES_FOR=everyone` shows names (`pnpm api:dev` sets it).
+Leave it out to see what the public sees.
 
 ### Tests and checks
 
@@ -146,15 +154,16 @@ To snapshot the database, run `node packages/db/scripts/backup.ts`. It keeps the
 
 ### API
 
-| Variable                                      | Default              | Notes                                                       |
-| --------------------------------------------- | -------------------- | ----------------------------------------------------------- |
-| `DATA_DIR`                                    | repo `data/`         | Must match the sync's                                       |
-| `HOST` / `PORT`                               | `127.0.0.1` / `8080` |                                                             |
-| `LOG_LEVEL`                                   | `info`               |                                                             |
-| `TRUST_PROXY`                                 | `false`              | Trust `X-Forwarded-*` from a reverse proxy                  |
-| `WEB_DIST`                                    | (unset)              | Built web app to serve. When unset, only the API is served. |
-| `SYNC_STALE_HOURS`                            | `36`                 | `/api/health` reports `stale` after this                    |
-| `FIELD_LAT`, `FIELD_LON`, `FIELD_ELEVATION_M` | from sync            | Only override together with the sync's values               |
+| Variable                                      | Default              | Notes                                                                                                                    |
+| --------------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `DATA_DIR`                                    | repo `data/`         | Must match the sync's                                                                                                    |
+| `HOST` / `PORT`                               | `127.0.0.1` / `8080` |                                                                                                                          |
+| `LOG_LEVEL`                                   | `info`               |                                                                                                                          |
+| `TRUST_PROXY`                                 | `false`              | Trust `X-Forwarded-*` from a reverse proxy                                                                               |
+| `NAMES_FOR`                                   | `members`            | `members`: only requests Caddy marks as logged in see names (needs `TRUST_PROXY`). `everyone`: no login, local use only. |
+| `WEB_DIST`                                    | (unset)              | Built web app to serve. When unset, only the API is served.                                                              |
+| `SYNC_STALE_HOURS`                            | `36`                 | `/api/health` reports `stale` after this                                                                                 |
+| `FIELD_LAT`, `FIELD_LON`, `FIELD_ELEVATION_M` | from sync            | Only override together with the sync's values                                                                            |
 
 ## API
 
@@ -176,7 +185,8 @@ The production host runs everything from one image (built from the root `Dockerf
 with [`compose.yaml`](compose.yaml):
 
 - **api**: serves the API and the built web app on `127.0.0.1:8080`
-- **caddy**: the only public listener (80/443), with automatic TLS and basic auth
+- **caddy**: the only public listener (80/443), with automatic TLS. It checks the login
+  (basic auth) and tells the API with the `X-Swgc-Member` header
 - **sync** and **backup**: one-shot jobs in the `manual` profile
 
 All services use host networking. The Oracle Cloud Ubuntu image rejects forwarded
@@ -195,6 +205,10 @@ The host checkout (e.g. `/opt/swgc`) needs these files, none of which are commit
 docker compose up -d --build           # build the image, start Caddy and the API
 docker compose run --rm sync           # sync by hand
 ```
+
+Caddy lets anonymous visitors in, so the API must be the one that anonymises them. When
+deploying that change for the first time, rebuild the API **before** reloading Caddy, and never
+roll the API back to an older version without restoring the old Caddyfile first.
 
 Copy `deploy/swgc-sync.service` and `deploy/swgc-sync.timer` into systemd to back up
 and then sync nightly at 03:00 UTC.

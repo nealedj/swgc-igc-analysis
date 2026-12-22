@@ -19,7 +19,9 @@ import {
 } from '@swgc/db';
 import { deriveTrace } from '@swgc/sync';
 import type { FastifyInstance } from 'fastify';
+import { MEMBER_HEADER } from '../src/access.ts';
 import { buildApp } from '../src/app.ts';
+import { plainIds } from './plainIds.ts';
 import type { ApiConfig } from '../src/config.ts';
 
 const { FIXTURE_REF, FIXTURE_FIELD_ELEVATION_M: ELEV } = synthetic;
@@ -61,6 +63,7 @@ beforeAll(() => {
     port: 0,
     logLevel: 'silent',
     trustProxy: false,
+    namesFor: 'everyone',
     field: undefined,
     fieldElevationM: undefined,
     syncStaleHours: 36,
@@ -235,7 +238,7 @@ beforeAll(() => {
       .run();
   }
 
-  app = buildApp({ db, config, now: () => now });
+  app = buildApp({ db, ids: plainIds, config, now: () => now });
 });
 
 afterAll(async () => {
@@ -324,7 +327,7 @@ describe('GET /api/flights filters', () => {
     const text = JSON.stringify(body);
     for (const name of ['Structor', 'Dent', 'Solo', 'Visiting']) expect(text).not.toContain(name);
     const circuit = body.flights.find((f: { uuid: string }) => f.uuid === 'f-circuit');
-    expect(circuit.p1.name).toBe('Pilot 1');
+    expect(circuit.p1.name).toBe('Pilot 00001');
   });
 
   it('paginates', async () => {
@@ -514,6 +517,102 @@ describe('GET /api/meta', () => {
     expect(body.departureSites).toContainEqual({ value: 'GB-0392', flights: 6, isHome: true });
     expect(body.definitions.airborne.minAglM).toBe(10);
     expect(JSON.stringify(await getJson('/api/meta?anonymise=1'))).not.toContain('Structor');
+  });
+});
+
+describe('callers who are not logged in', () => {
+  const NAMES = ['Structor', 'Dent', 'Solo Pilot', 'Visiting'];
+  let site: FastifyInstance;
+  beforeAll(() => {
+    site = buildApp({ db, config: { ...config, namesFor: 'members', trustProxy: true } });
+  });
+  afterAll(() => site.close());
+
+  const get = async (url: string, member = false, status = 200) => {
+    const headers = member ? { [MEMBER_HEADER]: '1' } : {};
+    const res = await site.inject({ method: 'GET', url, headers });
+    expect(res.statusCode, res.body).toBe(status);
+    return res;
+  };
+  type Row = { uuid: string; p1: { id: number; name: string } | null; aircraft: any };
+  const flightsOf = async (query: string, member = false): Promise<Row[]> =>
+    (await get(`/api/flights?${query}`, member)).json().flights;
+
+  it('get no name, private registration or gliding.app key from any endpoint', async () => {
+    const list = await flightsOf('anonymise=false');
+    expect(list).toHaveLength(7);
+    const urls = [
+      '/api/meta?anonymise=false',
+      '/api/flights?anonymise=false',
+      '/api/health',
+      `/api/corridor?axis=${near(0, -2000)},${near(0, 0)}&minCount=1&anonymise=false`,
+      `/api/gate?gate=${near(-300, -250)},${near(300, -250)}&anonymise=false`,
+      ...list.map((f) => `/api/flights/${f.uuid}?anonymise=false`),
+    ];
+    for (const url of urls) {
+      const { body } = await get(url);
+      for (const secret of [...NAMES, 'G-VENC', '"f-']) expect(body, url).not.toContain(secret);
+    }
+    const detail = (await get(`/api/flights/${list[0]!.uuid}`)).json();
+    expect(detail).toMatchObject({ gaId: null, igc: { sha256: null } });
+  });
+
+  it('still see club registrations and the type of private aircraft', async () => {
+    const list = await flightsOf('');
+    expect(list.some((f) => f.aircraft?.registration === 'G-CLPX')).toBe(true);
+    const visitor = list.find((f) => f.aircraft?.type === 'Ventus 2')!;
+    expect(visitor.aircraft).toMatchObject({ id: null, registration: null, isClub: false });
+    const meta = (await get('/api/meta')).json();
+    expect(meta.access).toEqual({ names: false });
+    expect(meta.aircraft.map((a: any) => a.registration)).toEqual(['G-BAUC', 'G-CLPX']);
+  });
+
+  it('cannot look anyone up by registration, stored pilot id or gliding.app uuid', async () => {
+    expect(await flightsOf('registration=G-VENC')).toEqual([]);
+    expect(await flightsOf('registration=G-CLPX')).not.toEqual([]);
+    expect(await flightsOf('pilot=3')).toEqual([]);
+    await get('/api/flights/f-circuit', false, 404);
+    const res = await get('/api/traces?ids=f-circuit');
+    expect(res.headers['x-trace-missing']).toBe('1');
+  });
+
+  it('can use the published ids, which are the same for members', async () => {
+    const [mine] = await flightsOf('registration=G-CLPX&hasTrace=true');
+    const { p1 } = mine!;
+    const byPilot = await flightsOf(`pilot=${p1!.id}`);
+    expect(byPilot.map((f) => f.uuid)).toContain(mine!.uuid);
+    expect((await get(`/api/traces?ids=${mine!.uuid}`)).headers['x-trace-missing']).toBe('0');
+    const asMember = (await get(`/api/flights/${mine!.uuid}`, true)).json();
+    expect(asMember.p1.id).toBe(p1!.id);
+    expect(NAMES.some((n) => asMember.p1.name.includes(n))).toBe(true);
+    // A restarted server publishes the same ids and resolves them before listing anything.
+    const again = buildApp({ db, config: { ...config, namesFor: 'members' } });
+    const res = await again.inject({ method: 'GET', url: `/api/flights/${mine!.uuid}` });
+    expect(res.json().p1).toEqual(p1);
+    await again.close();
+  });
+
+  it('are told apart by the proxy header, believed only behind a proxy', async () => {
+    const res = await get('/api/flights', true);
+    expect(res.body).toContain('Ina Structor');
+    expect(res.headers['cache-control']).toBe('private, no-store');
+    expect((await get('/api/meta', true)).json().access).toEqual({ names: true });
+    // Links from before ids were published still work for members.
+    expect(await flightsOf('pilot=3', true)).toHaveLength(2);
+    await get('/api/flights/f-circuit', true);
+    expect((await get('/api/flights?anonymise=true', true)).body).not.toContain('Structor');
+
+    const direct = buildApp({ db, config: { ...config, namesFor: 'members', trustProxy: false } });
+    const spoofed = await direct.inject({ url: '/api/flights', headers: { [MEMBER_HEADER]: '1' } });
+    expect(spoofed.body).not.toContain('Structor');
+    await direct.close();
+  });
+
+  it('come back from /login to the view they left, on this site only', async () => {
+    const to = async (url: string) => (await get(url, true, 302)).headers.location;
+    expect(await to('/login')).toBe('/');
+    expect(await to('/login?class=glider&pin=abc')).toBe('/?class=glider&pin=abc');
+    expect(await to('/login?//evil.example')).toBe('/?//evil.example');
   });
 });
 

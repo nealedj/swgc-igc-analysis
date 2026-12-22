@@ -26,3 +26,8 @@ describe('data directory', () => {
     expect(loadApiConfig({ DATA_DIR: '/srv/data' }).dataDir).toBe('/srv/data');
   });
 });
+
+it('shows names only to members unless told otherwise', () => {
+  expect(loadApiConfig({}).namesFor).toBe('members');
+  expect(loadApiConfig({ NAMES_FOR: 'everyone' }).namesFor).toBe('everyone');
+});

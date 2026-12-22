@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { AIRBORNE_DEFAULTS, CORRIDOR_DEFAULTS, LOD_TOLERANCES_M } from '@swgc/core';
 import { z } from 'zod';
+import { mayIdentify, pseudonym } from './access.ts';
 import {
   APPROACH_END_BELOW_M,
   APPROACH_LENGTH_M,
@@ -8,7 +9,6 @@ import {
   runwayPresets,
 } from './analysis.ts';
 import { resolveField, resolveRunways, type AppContext } from './context.ts';
-import { pseudonym } from './flights.ts';
 import { PROXIMITY_LOD } from './proximity.ts';
 import { qBool } from './query.ts';
 import { DEFAULT_TRACE_LOD, MAX_TRACES_PER_REQUEST } from './traces.ts';
@@ -16,7 +16,9 @@ import { DEFAULT_TRACE_LOD, MAX_TRACES_PER_REQUEST } from './traces.ts';
 /** Reference data for building filters, plus the definitions every number depends on. */
 export function registerMetaRoutes(app: FastifyInstance, ctx: AppContext): void {
   app.get('/api/meta', (req) => {
-    const { anonymise } = z.object({ anonymise: qBool }).parse(req.query);
+    const identify = mayIdentify(ctx.config, req);
+    const q = z.object({ anonymise: qBool }).parse(req.query);
+    const anonymise = !identify || (q.anonymise ?? false);
     const sqlite = ctx.db.$client;
     const all = <T>(sql: string): T[] => sqlite.prepare(sql).all() as T[];
     const live = 'is_deleted = 0';
@@ -53,6 +55,7 @@ export function registerMetaRoutes(app: FastifyInstance, ctx: AppContext): void 
     }>(
       `select a.id, a.registration, a.type, a.class, a.seats, a.is_club as isClub, count(f.uuid) as flights
          from aircraft a join flight f on f.aircraft_id = a.id and f.${live}
+        ${anonymise ? 'where a.is_club = 1' : ''}
         group by a.id order by a.is_club desc, a.registration`,
     ).map((a) => ({ ...a, isClub: a.isClub === 1 }));
 
@@ -67,15 +70,21 @@ export function registerMetaRoutes(app: FastifyInstance, ctx: AppContext): void 
               sum(f.p1_pilot_id = p.id) as flightsAsP1, sum(f.p2_pilot_id = p.id) as flightsAsP2
          from pilot p join flight f on (f.p1_pilot_id = p.id or f.p2_pilot_id = p.id) and f.${live}
         group by p.id order by p.display_name`,
-    ).map((p) => ({
-      ...p,
-      name: anonymise ? pseudonym(p.id) : p.name,
-      isInstructor: p.isInstructor === 1,
-    }));
+    ).map((p) => {
+      const id = ctx.ids.pilot(p.id);
+      return {
+        ...p,
+        id,
+        name: anonymise ? pseudonym(id) : p.name,
+        isInstructor: p.isInstructor === 1,
+      };
+    });
     if (anonymise) pilots.sort((a, b) => a.id - b.id);
 
     const strips = resolveRunways(ctx);
     return {
+      /** Whether this caller may see names, or only ever gets anonymised data. */
+      access: { names: identify },
       field: resolveField(ctx),
       runways: strips.length ? { strips, presets: runwayPresets(strips) } : null,
       dateBounds: counts.firstDate ? { first: counts.firstDate, last: counts.lastDate } : null,

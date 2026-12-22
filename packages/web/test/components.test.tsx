@@ -68,6 +68,22 @@ describe('FlightList', () => {
     }),
   );
 
+  it('says when a private registration is left out', () => {
+    const f = makeFlight({ registrationRaw: null });
+    render(
+      <FlightList
+        flights={[{ ...f, aircraft: { ...f.aircraft!, id: null, registration: null } }]}
+        units="ft"
+        colour="launch"
+        hovered={null}
+        pinned={null}
+        onHover={vi.fn()}
+        onPin={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('option').textContent).toContain('Private aircraft · Twin III');
+  });
+
   it('moves with the arrow keys and pins with Enter', () => {
     const onPin = vi.fn();
     const onHover = vi.fn();

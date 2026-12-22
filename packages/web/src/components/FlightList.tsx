@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { GROUP_HEX, groupIndex } from '../map/colours.ts';
 import type { Flight } from '../state/api.ts';
 import {
+  aircraftLabel,
   formatDistance,
   formatHeight,
   formatShortDate,
@@ -128,7 +129,7 @@ export function FlightList(p: FlightListProps) {
             ? formatHeight(f.trace.maxAltAglFieldM, 'aal', p.units)
             : formatHeight(f.trace.maxAltAmslM, 'amsl', p.units)
           : 'No trace';
-        const registration = f.aircraft?.registration ?? f.registrationRaw ?? 'Unknown aircraft';
+        const registration = aircraftLabel(f);
         const classes = ['flight-row'];
         if (i === active) classes.push('active');
         if (f.uuid === p.hovered) classes.push('hover');

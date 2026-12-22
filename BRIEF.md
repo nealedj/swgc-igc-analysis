@@ -551,7 +551,8 @@ from the API.
 Flight tracks joined to named pilots are personal data, and the club is the
 controller. Two things follow:
 
-- **The site is not public.** At minimum, put Caddy basic auth in front of it.
+- **Names are not public.** Without a login (Caddy basic auth) the API only serves
+  anonymised data: no pilot names, private registrations or gliding.app ids.
   Better: a small session login with per-member accounts, so access can be revoked.
 - **Aggregate by default.** Per-pilot breakdowns should be a deliberate selection,
   not the landing view, and there should be an anonymisation toggle that replaces

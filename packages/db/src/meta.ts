@@ -34,6 +34,9 @@ export function deleteMeta(db: Db, key: string): void {
   db.delete(appMeta).where(eq(appMeta.key, key)).run();
 }
 
+/** Random key (hex) behind the ids and pseudonyms the API publishes; created by the API. */
+export const PSEUDONYM_KEY_META_KEY = 'pseudonym-key';
+
 export const RUNWAY_META_KEY = 'runway';
 
 /**

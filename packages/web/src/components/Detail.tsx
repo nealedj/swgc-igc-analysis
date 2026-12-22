@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { DecodedTrace } from '@swgc/core';
 import { getJson, type FlightDetail } from '../state/api.ts';
 import {
+  aircraftLabel,
   CLASS_LABELS,
   formatDate,
   formatDistance,
@@ -60,7 +61,7 @@ export function Detail({ uuid, anonymise, units, store, maxPerRequest, onClose }
     return () => controller.abort();
   }, [uuid, anonymise, store, maxPerRequest]);
 
-  const registration = detail?.aircraft?.registration ?? detail?.registrationRaw ?? 'Flight';
+  const registration = detail ? aircraftLabel(detail) : 'Flight';
   const t = detail?.trace;
   const td = detail?.traceDetail;
   const rejected = td?.parseWarnings.find((w) => w.code === 'implausible-datum');

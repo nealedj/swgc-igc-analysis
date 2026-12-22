@@ -22,6 +22,7 @@ import {
 import { deriveTrace } from '@swgc/sync';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.ts';
+import { plainIds } from './plainIds.ts';
 
 const { FIXTURE_REF, FIXTURE_FIELD_ELEVATION_M: ELEV, CIRCUIT_KEYFRAMES } = synthetic;
 const enu = makeEnu(FIXTURE_REF);
@@ -133,6 +134,7 @@ beforeAll(() => {
   );
 
   app = buildApp({
+    ids: plainIds,
     db,
     config: {
       ...paths,
@@ -140,6 +142,7 @@ beforeAll(() => {
       port: 0,
       logLevel: 'silent',
       trustProxy: false,
+      namesFor: 'everyone',
       field: undefined,
       fieldElevationM: undefined,
       syncStaleHours: 36,

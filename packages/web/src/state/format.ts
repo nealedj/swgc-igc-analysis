@@ -1,3 +1,4 @@
+import type { Flight } from './api.ts';
 export type Units = 'ft' | 'm';
 
 /** Height datums as shown: above airfield level, or above mean sea level. */
@@ -110,3 +111,12 @@ export const CLASS_LABELS: Readonly<Record<string, string>> = {
   motorglider: 'Motorglider',
   tug: 'Tug',
 };
+
+/** The registration, or what can be said without it: private ones are left out when anonymised. */
+export function aircraftLabel(f: Pick<Flight, 'aircraft' | 'registrationRaw'>): string {
+  return (
+    f.aircraft?.registration ??
+    f.registrationRaw ??
+    (f.aircraft ? 'Private aircraft' : 'Unknown aircraft')
+  );
+}

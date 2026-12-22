@@ -1,7 +1,4 @@
 {$SITE_ADDRESS} {
-	# Flight tracks joined to named pilots are personal data: nothing is served without a login.
-	import /etc/caddy/basicauth.caddy
-
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		X-Robots-Tag "noindex, nofollow"
@@ -12,6 +9,30 @@
 		-Server
 	}
 
+	# Anyone may use the site, but the API anonymises every response unless X-Swgc-Member says
+	# the login was checked here. Both branches must set or strip that header, so that a visitor
+	# can never supply it.
+	#
+	# /login always asks for the login; after that the browser sends it with every request.
+	@login expression `path('/login') || header({'Authorization': '*'})`
+	handle @login {
+		import /etc/caddy/basicauth.caddy
+		reverse_proxy 127.0.0.1:8080 {
+			header_up X-Swgc-Member 1
+			header_up -Authorization
+		}
+	}
+
 	# The API compresses JSON itself and trace bundles are already gzipped.
-	reverse_proxy 127.0.0.1:8080
+	handle {
+		reverse_proxy 127.0.0.1:8080 {
+			header_up -X-Swgc-Member
+		}
+	}
+
+	# Shown when the browser's login prompt is cancelled.
+	handle_errors 401 {
+		header Content-Type "text/html; charset=utf-8"
+		respond `<!doctype html><meta name="viewport" content="width=device-width"><title>Not logged in</title><p>Not logged in. <a href="/">Continue with pilot names hidden</a>, or <a href="/login">try again</a>.</p>`
+	}
 }
